@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Snake Ultimate</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<style>
+body {
+    margin: 0;
+    background: #0f2027;
+    color: white;
+    font-family: Arial, sans-serif;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 100vh;
+}
+
+.wrapper {
+    display: flex;
+    gap: 20px;
+    flex-wrap: wrap;
+    align-items: flex-start;
+}
+
+.game-container {
+    text-align: center;
+    position: relative;
+}
+
+/* CANVAS */
+canvas {
+    background: black;
+    border: 3px solid #00cec9;
+    border-radius: 10px;
+}
+
+/* SCOREBOARD */
+.scoreboard {
+    display: flex;
+    justify-content: space-between;
+    font-size: 18px;
+    margin: 10px 0;
+}
+
+/* CONTROLS */
+.controls {
+    margin-top: 10px;
+}
+
+button, select {
+    padding: 10px;
+    margin: 5px;
+    border-radius: 8px;
+    border: none;
+    cursor: pointer;
+}
+
+button {
+    background: #00cec9;
+}
+
+.joystick {
+    margin-top: 10px;
+}
+
+.joystick button {
+    width: 50px;
+    height: 50px;
+    font-size: 20px;
+}
+
+.name-box {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(255,255,255,0.1);
+    padding: 20px;
+    border-radius: 15px;
+    min-width: 150px;
+}
+
+#gameOverOverlay {
+    position: absolute;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+    background: rgba(0,0,0,0.85);
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    color: white;
+    font-size: 24px;
+    border-radius: 10px;
+    display: none;
+}
+
+#gameOverOverlay button {
+    margin-top: 20px;
+    font-size: 20px;
+    padding: 10px 20px;
+}
+
+@media(max-width:600px){
+    .wrapper {
+        flex-direction: column;
+        align-items: center;
+    }
+}
+</style>
+</head>
+
+<body>
+
+<div class="wrapper">
+
+    <div class="game-container">
+        <h2>🐍 Snake Ultimate</h2>
+
+        <!-- Scoreboard -->
+        <div class="scoreboard">
+            <div>Score: <span id="score">0</span></div>
+            <div>High Score: <span id="highScore">0</span></div>
+        </div>
+
+        <canvas id="game" width="300" height="300"></canvas>
+
+        <!-- Game Over Overlay -->
+        <div id="gameOverOverlay">
+            <div>💀 Game Over!</div>
+            <div id="finalScore"></div>
+            <div id="finalHigh">High Score: 500</div>
+            <button onclick="restartGame()">Start Again</button>
+        </div>
+
+        <div class="controls">
+            <button onclick="startGame()">Start</button>
+            <button onclick="pauseGame()">Pause</button>
+            <button onclick="toggleMusic()">🎵 Music</button>
+            <select onchange="changeSkin(this.value)">
+                <option value="lime">Green Snake</option>
+                <option value="red">Red Snake</option>
+                <option value="yellow">Yellow Snake</option>
+                <option value="cyan">Blue Snake</option>
+            </select>
+        </div>
+
+        <div class="joystick">
+            <button onclick="setDir('up')">⬆️</button><br>
+            <button onclick="setDir('left')">⬅️</button>
+            <button onclick="setDir('down')">⬇️</button>
+            <button onclick="setDir('right')">➡️</button>
+        </div>
+    </div>
+
+    <div class="name-box">
+        <h3>👤 Nathalypearl Espina</h3>
+    </div>
+
+</div>
+
+<audio id="bgMusic" loop>
+    <source src="https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3" type="audio/mpeg">
+</audio>
+
+<script>
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+
+let box = 15;
+let snake, food, obstacles, direction, game, paused=false, running=false;
+let snakeColor="lime";
+let score=0;
+let highScore = localStorage.getItem("snakeHigh") || 0;
+
+const overlay = document.getElementById("gameOverOverlay");
+const finalScore = document.getElementById("finalScore");
+const finalHigh = document.getElementById("finalHigh");
+const scoreText = document.getElementById("score");
+const highScoreText = document.getElementById("highScore");
+const bgMusic = document.getElementById("bgMusic");
+
+highScoreText.textContent = highScore;
+
+function initGame(){
+    snake=[{x:10*box, y:10*box}];
+    food={x:Math.floor(Math.random()*20)*box, y:Math.floor(Math.random()*20)*box};
+    obstacles=[
+        {x:5*box, y:5*box}, {x:6*box, y:5*box}, {x:7*box, y:5*box},
+        {x:10*box, y:12*box}, {x:11*box, y:12*box}
+    ];
+    direction="RIGHT";
+    score=0;
+    scoreText.textContent = score;
+    overlay.style.display="none";
+}
+
+document.addEventListener("keydown", e=>{
+    if(!running) return;
+    if(e.key=="ArrowLeft") setDir("left");
+    if(e.key=="ArrowUp") setDir("up");
+    if(e.key=="ArrowRight") setDir("right");
+    if(e.key=="ArrowDown") setDir("down");
+});
+
+function setDir(dir){
+    if(dir=="left" && direction!="RIGHT") direction="LEFT";
+    if(dir=="right" && direction!="LEFT") direction="RIGHT";
+    if(dir=="up" && direction!="DOWN") direction="UP";
+    if(dir=="down" && direction!="UP") direction="DOWN";
+}
+
+function startGame(){
+    if(!game){
+        running=true; paused=false;
+        initGame();
+        game=setInterval(draw,120);
+        bgMusic.play();
+    }
+}
+
+function pauseGame(){
+    paused=!paused;
+    if(paused) bgMusic.pause(); else bgMusic.play();
+}
+
+function restartGame(){
+    clearInterval(game);
+    game=null;
+    running=true;
+    paused=false;
+    initGame();
+    game=setInterval(draw,120);
+    bgMusic.play();
+}
+
+function changeSkin(color){ snakeColor=color; }
+function toggleMusic(){ if(bgMusic.paused) bgMusic.play(); else bgMusic.pause(); }
+function collision(head, arr){ return arr.some(p=>head.x==p.x && head.y==p.y); }
+
+function draw(){
+    if(paused) return;
+
+    ctx.fillStyle="black";
+    ctx.fillRect(0,0,canvas.width,canvas.height);
+
+    ctx.fillStyle="red";
+    ctx.fillRect(food.x,food.y,box,box);
+
+    ctx.fillStyle="gray";
+    obstacles.forEach(o=>ctx.fillRect(o.x,o.y,box,box));
+
+    snake.forEach((s,i)=>{
+        ctx.fillStyle = (i==0)? snakeColor : "white";
+        ctx.fillRect(s.x,s.y,box,box);
+    });
+
+    let headX = snake[0].x;
+    let headY = snake[0].y;
+
+    if(direction=="LEFT") headX-=box;
+    if(direction=="RIGHT") headX+=box;
+    if(direction=="UP") headY-=box;
+    if(direction=="DOWN") headY+=box;
+
+    if(headX==food.x && headY==food.y){
+        food={x:Math.floor(Math.random()*20)*box, y:Math.floor(Math.random()*20)*box};
+        score++;
+        scoreText.textContent = score;
+        if(score>highScore){
+            highScore=score;
+            localStorage.setItem("snakeHigh",highScore);
+            highScoreText.textContent = highScore;
+        }
+    } else snake.pop();
+
+    const newHead={x:headX, y:headY};
+
+    if(headX<0 || headY<0 || headX>=canvas.width || headY>=canvas.height || collision(newHead,snake) || collision(newHead,obstacles)){
+        clearInterval(game);
+        game=null; running=false;
+        overlay.style.display="flex";
+        finalScore.textContent = "Your Score: " + score;
+        finalHigh.textContent = "High Score: " + highScore;
+        bgMusic.pause(); bgMusic.currentTime=0;
+        return;
+    }
+
+    snake.unshift(newHead);
+}
+</script>
+
+</body>
+</html>
